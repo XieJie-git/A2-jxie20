@@ -68,6 +68,18 @@ clear log line.
 - **Polymorphism**: `runCycle()` rule differs by subclass; `Staff.performInspection`
   accepts any `Inspectable` (ride or toilet).
 
+## Version control history
+
+Commits are ordered to show incremental progress:
+
+1. `chore` — project scaffold, README, gitignore
+2. `feat(part1)` — Staff and Visitor modelling
+3. `feat(part2)` — Attraction hierarchy, Inspectable, Ride/Show/Toilet
+4. `feat(part6)` — Park registry (HashMap) and distinct visitors (HashSet)
+5. `feat(part7)` — CSV backup/restore with error handling
+6. `feat(part8)` — concurrent runner with pool, latch, atomic total
+7. `demo` — eight-part main simulation in `AssignmentTwo`
+
 ## GenAI declaration
 
 I acknowledge that I have not knowingly used GenAI to write the code or comments in
