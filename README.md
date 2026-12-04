@@ -10,8 +10,8 @@ no GUI — the console log is the only window into the running system.
 ```
 A2-jxie20/
 ├── src/
-│   ├── AssignmentTwo.java       # main method: the eight assessed demo sections
-│   ├── ParkInteractiveApp.java  # beyond the brief: optional interactive console
+│   ├── AssignmentTwo.java       # main method: the eight scripted parts, then the menu
+│   ├── ParkConsole.java         # beyond the brief: opt-in Scanner menu, no model logic
 │   ├── Staff.java               # Part 1: park employee, performs inspections
 │   ├── Visitor.java             # Part 1: park visitor (Comparable, equals/hashCode)
 │   ├── Inspectable.java         # Part 2: interface for anything inspectable
@@ -22,8 +22,7 @@ A2-jxie20/
 │   ├── Show.java                # Part 2/5: runs even to an empty house
 │   ├── Park.java                # Part 6: attraction registry + distinct visitor union
 │   ├── ParkBackup.java          # Part 7: text-file backup / restore with error handling
-│   ├── ConcurrentParkRunner.java# Part 8: thread pool, invokeAll, atomic total
-│   └── ParkConsole.java         # beyond the brief: Scanner menu, no model logic
+│   └── ConcurrentParkRunner.java# Part 8: thread pool, invokeAll, atomic total
 └── README.md
 ```
 
@@ -33,38 +32,40 @@ A2-jxie20/
 javac -d out src/*.java
 ```
 
-There are two entry points, and the assessed one never asks for input:
+One entry point, one run that shows both halves of the submission:
 
 ```
-java -cp out AssignmentTwo        # the eight scripted parts, finishes by itself
-java -cp out ParkInteractiveApp   # optional extra: interactive console, type 0 to exit
+java -cp out AssignmentTwo        # eight scripted parts, then the interactive menu
+java -cp out AssignmentTwo demo   # eight scripted parts only, no keyboard input
 ```
 
-`AssignmentTwo` is the submission's demonstration: it prints all eight parts and
-ends, so running it cannot leave a marker waiting at a prompt. The second entry
-point is my own addition on top of the brief — it is only started when it is asked
-for, and the assessed demonstration never depends on it.
+`AssignmentTwo` is the submission's demonstration: it prints all eight parts first,
+so the assessed output is complete and on screen, then hands the same model to the
+console so it can be driven by hand — typing `0` leaves the program. The single word
+`demo` stops after the scripted parts for a run that must never wait for a keystroke;
+a run with input exhausted also leaves the console cleanly instead of throwing.
 
 ### Beyond the brief: an interactive console
 
 The brief asks for a scripted demonstration with no user interface, and that is what
-`AssignmentTwo` still is. On top of it I added one thing of my own: a console menu
-that drives the same backbone by hand, so the model can be exercised past the fixed
-script — running another cycle, inspecting the toilet, saving and restoring the park,
-and so on.
+the first eight sections of `AssignmentTwo` are. On top of it I added one thing of my
+own: a console menu that drives the same backbone by hand, so the model can be
+exercised past the fixed script — running another cycle, inspecting the toilet,
+saving and restoring the park, and so on.
 
-It is an enhancement, not a replacement. `AssignmentTwo` remains the assessed
-deliverable, still prints all eight parts and never asks for input, and none of the
-assessed classes were changed to accommodate the menu. `ParkConsole` uses nothing the
-eight parts do not already use: `Scanner` for input, the same model classes, and
-`ParkBackup` for save and restore.
+It is an enhancement, not a replacement, and it is kept out of the submission class:
+`AssignmentTwo` is the eight parts plus a twenty-line `main`, about 340 lines in all,
+while the menu lives in `ParkConsole` (~280 lines). `AssignmentTwo` still prints all
+eight parts and none of the model classes were changed to accommodate the menu. The
+console uses nothing the eight parts do not already use: `Scanner` for input, the same
+model classes, and `ParkBackup` for save and restore.
 
-Started by `ParkInteractiveApp`, `ParkConsole` is a thin layer over those classes
-with no business logic of its own. It supports: listing attractions and served
-counts, adding a visitor to a queue, running one cycle, viewing a queue or history
-(three orderings), adding and listing staff, assigning or removing an operator,
-inspecting a ride, inspecting the toilet, adding a ride or show, backup, restore,
-running all attractions concurrently, and the distinct visitor count.
+`ParkConsole` is a thin layer over those classes with no business logic of its own.
+It supports: listing attractions and served counts, adding a visitor to a queue,
+running one cycle, viewing a queue or history (three orderings), adding and listing
+staff, assigning or removing an operator, inspecting a ride, inspecting the toilet,
+adding a ride or show, backup, restore, running all attractions concurrently, and the
+distinct visitor count.
 
 Two points worth noting:
 

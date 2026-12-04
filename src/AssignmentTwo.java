@@ -1,19 +1,51 @@
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Scanner;
 
 /**
- * Main demonstration class for PROG2004 Assessment 2.
+ * Main entry point for PROG2004 Assessment 2: the theme park management system.
  *
- * The main method is split into eight logical sections matching the eight parts of
- * the brief. There is no GUI: every action prints a clear log line to the console,
- * which is the only window into the running system. The method finishes on its own
- * and never waits for keyboard input; the interactive version of the same model is a
- * separate entry point, {@link ParkInteractiveApp}.
+ * The eight scripted parts of the brief print in order and need no keyboard input.
+ * That output is the assessed demonstration. When the program is started with no
+ * argument it then hands over to {@link ParkConsole}, an optional menu that drives
+ * the same model by hand; passing the single word {@code demo} skips the menu and
+ * ends the program, so a run that must not wait for a keystroke can be had too.
+ *
+ * There is no GUI: the console log is the only window into the running system.
  */
 public class AssignmentTwo {
 
+    /**
+     * Program entry point: the eight scripted parts, then the interactive menu.
+     *
+     * @param args optional single word {@code demo} to stop after the scripted parts
+     */
     public static void main(String[] args) {
+        runScriptedDemonstration();
+        System.out.println("\n========== DEMONSTRATION COMPLETE ==========");
+
+        if (args != null && args.length > 0 && args[0].trim().equalsIgnoreCase("demo")) {
+            System.out.println("Scripted-only run requested; the interactive console was skipped.");
+            return;
+        }
+
+        // The assessed output is already on screen, so the same park can now be driven
+        // by hand. The scanner is closed when the session ends, whether the user typed
+        // 0 or the input stream ran out.
+        System.out.println("The same model is now yours to drive by hand.");
+        try (Scanner scanner = new Scanner(System.in)) {
+            new ParkConsole(scanner).start();
+        }
+    }
+
+    /**
+     * The submitted demonstration: the eight parts of the brief, in order.
+     *
+     * Every action prints a clear log line to the console; the method finishes on its
+     * own and never reads keyboard input.
+     */
+    private static void runScriptedDemonstration() {
 
         // ================================================================
         // PART 1 - Modelling the park's people
@@ -300,13 +332,5 @@ public class AssignmentTwo {
 
         System.out.println("\nFinal park-wide visitors served: "
                 + runner.getParkServedTotal());
-
-        // ================================================================
-        // END OF THE SCRIPTED DEMONSTRATION
-        // ================================================================
-        // The eight parts above are the submission's demonstration and finish here,
-        // with no keyboard input required. To drive the same model interactively:
-        //     java -cp out ParkInteractiveApp
-        System.out.println("\n========== DEMONSTRATION COMPLETE ==========");
     }
 }
