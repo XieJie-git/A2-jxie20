@@ -8,8 +8,15 @@ import java.util.Set;
  * Manages the whole collection of attractions and the park-wide visitor tally.
  *
  * Part 6: a {@link HashMap} maps each attraction ID straight to its attraction for
- * single-step lookup; a {@link HashSet} keeps all served visitors without duplicates
- * so the same person attending several attractions counts only once park-wide.
+ * single-step lookup. The park-wide distinct visitor count is not stored in a set
+ * that callers must keep in sync; instead it is computed on demand as the union of
+ * every attraction's served history. A {@link HashSet} performs that union and
+ * collapses repeats by {@link Visitor} equals/hashCode, so the same person attending
+ * several attractions counts only once park-wide.
+ *
+ * Lookup is deliberately silent: the restore layer looks an attraction up once per
+ * stored record, and logging every one of those would bury the messages that matter.
+ * Reporting is the caller's job.
  */
 public class Park {
 
@@ -17,9 +24,6 @@ public class Park {
 
     /** attractionId -> attraction */
     private final Map<String, Attraction> attractions = new HashMap<>();
-
-    /** distinct visitors admitted across the whole day */
-    private final Set<Visitor> distinctVisitors = new HashSet<>();
 
     /**
      * @param parkName park display name
@@ -29,47 +33,57 @@ public class Park {
     }
 
     /**
-     * Registers an attraction with the park.
+     * Registers an attraction with the park. Duplicate or null IDs are rejected so
+     * the registry can never silently overwrite an existing attraction.
      *
      * @param attraction the attraction to register
+     * @throws IllegalArgumentException if the attraction is null or its ID is already registered
      */
     public void registerAttraction(Attraction attraction) {
-        attractions.put(attraction.getAttractionId(), attraction);
+        if (attraction == null) {
+            throw new IllegalArgumentException("Attraction must not be null.");
+        }
+        String id = attraction.getAttractionId();
+        if (attractions.containsKey(id)) {
+            throw new IllegalArgumentException("Attraction ID already registered: " + id);
+        }
+        attractions.put(id, attraction);
         System.out.println("[Park] Registered " + attraction.getTypeLabel()
-                + " '" + attraction.getName() + "' ("
-                + attraction.getAttractionId() + ").");
+                + " '" + attraction.getName() + "' (" + id + ").");
     }
 
     /**
-     * Looks up an attraction by its identifier.
+     * Looks an attraction up by its identifier in a single step. Silent by design;
+     * the caller reports the result it cares about.
      *
      * @param attractionId the identifier to search for
      * @return the matching attraction, or null if none
      */
     public Attraction findById(String attractionId) {
-        Attraction found = attractions.get(attractionId);
-        if (found == null) {
-            System.out.println("[Park] No attraction found with id '"
-                    + attractionId + "'.");
-        } else {
-            System.out.println("[Park] Looked up id '" + attractionId
-                    + "' -> " + found.getName());
+        if (attractionId == null) {
+            return null;
         }
-        return found;
+        return attractions.get(attractionId);
     }
 
     /**
-     * Adds a visitor to the park-wide distinct visitor set. Called whenever an
-     * attraction serves someone.
+     * Builds the union of every served visitor across all attractions. The set is
+     * rebuilt each call from the live histories, so it can never drift out of sync
+     * with what the attractions actually served.
      *
-     * @param visitor the served visitor
+     * @return a fresh set of distinct served visitors
      */
-    public void addDistinctVisitor(Visitor visitor) {
-        distinctVisitors.add(visitor);
+    private Set<Visitor> collectDistinctVisitors() {
+        Set<Visitor> distinct = new HashSet<>();
+        for (Attraction a : attractions.values()) {
+            distinct.addAll(a.getVisitHistory());
+        }
+        return distinct;
     }
 
     /**
-     * Prints how many seats each attraction has served so far (repeats counted).
+     * Prints how many seats each attraction has served so far (repeats counted)
+     * and how many cycles it has run.
      */
     public void reportAttractionCounts() {
         System.out.println("[Park] Per-attraction served counts:");
@@ -88,7 +102,7 @@ public class Park {
      * @return number of distinct visitors admitted across the whole park
      */
     public int distinctVisitorCount() {
-        return distinctVisitors.size();
+        return collectDistinctVisitors().size();
     }
 
     /**
@@ -96,7 +110,7 @@ public class Park {
      */
     public void reportDistinctVisitors() {
         System.out.println("[Park] Distinct visitors admitted today: "
-                + distinctVisitors.size());
+                + distinctVisitorCount());
     }
 
     /**
@@ -107,12 +121,13 @@ public class Park {
     }
 
     /**
-     * @return unmodifiable view of the distinct visitor set
+     * @return unmodifiable view of the distinct served visitors
      */
     public Set<Visitor> getDistinctVisitors() {
-        return Collections.unmodifiableSet(distinctVisitors);
+        return Collections.unmodifiableSet(collectDistinctVisitors());
     }
 
+    /** @return park display name */
     public String getParkName() {
         return parkName;
     }

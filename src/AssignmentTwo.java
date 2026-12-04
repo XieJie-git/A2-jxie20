@@ -6,10 +6,10 @@ import java.util.List;
  * Main demonstration class for PROG2004 Assessment 2.
  *
  * The main method is split into eight logical sections matching the eight parts of
- * the brief. There is no GUI: every action prints a clear log line to the console.
- *
- * GenAI declaration: I acknowledge that I have not knowingly used GenAI to write the
- * code or comments in this submission.
+ * the brief. There is no GUI: every action prints a clear log line to the console,
+ * which is the only window into the running system. The method finishes on its own
+ * and never waits for keyboard input; the interactive version of the same model is a
+ * separate entry point, {@link ParkInteractiveApp}.
  */
 public class AssignmentTwo {
 
@@ -73,15 +73,15 @@ public class AssignmentTwo {
         parade.removeOperator();
         parade.assignOperator(bob);
 
-        System.out.println("\nInspecting a ride (staff-led, shows closed state):");
+        // One staff method, two unrelated types: the ride and the toilet are both
+        // inspectable, so performInspection works on either without knowing which.
+        System.out.println("\nInspecting a ride:");
         bob.performInspection(coaster, true);
         System.out.println("Coaster closed after inspection? " + coaster.isClosed());
 
-        System.out.println("\nInspecting a toilet (step-by-step):");
-        restroom.closeForInspection();
-        System.out.println("Toilet closed during inspection? " + restroom.isClosed());
-        restroom.recordInspection(false);
-        restroom.reopenAfterInspection();
+        System.out.println("\nInspecting a toilet through the same method:");
+        System.out.println("Toilet closed before inspection? " + restroom.isClosed());
+        bob.performInspection(restroom, false);
         System.out.println("Toilet closed after inspection? " + restroom.isClosed());
 
         // ================================================================
@@ -126,8 +126,8 @@ public class AssignmentTwo {
         System.out.println("\nHistory ordered by age:");
         magicShow.displayHistoryByAge();
 
-        System.out.println("\nHistory ordered by name then age:");
-        magicShow.displayHistoryByNameThenAge();
+        System.out.println("\nHistory ordered by name then ticket type:");
+        magicShow.displayHistoryByNameThenTicket();
 
         // ================================================================
         // PART 5 - Operating an attraction
@@ -140,9 +140,20 @@ public class AssignmentTwo {
         fastRide.assignOperator(alice);
         stageShow.assignOperator(bob);
 
+        // Cycle counts before anything runs, so the after count at the end of this
+        // section can be compared against a matching "before" figure.
+        System.out.println("Cycle counts before running: fastRide="
+                + fastRide.getCycleCount() + ", stageShow="
+                + stageShow.getCycleCount());
+
         // Refusal cases for the ride.
         System.out.println("\n- Ride with an empty queue:");
         fastRide.runCycle();
+
+        System.out.println("\n- Ride with no operator assigned:");
+        fastRide.removeOperator();
+        fastRide.runCycle();
+        fastRide.assignOperator(alice);
 
         System.out.println("\n- Ride closed for inspection:");
         fastRide.closeForInspection();
@@ -183,14 +194,15 @@ public class AssignmentTwo {
         park.registerAttraction(stageShow);
 
         Attraction lookedUp = park.findById("R303");
-        System.out.println("Looked up attraction: " + lookedUp);
-
-        // Feed served visitors into the park-wide distinct set.
-        for (Attraction a : park.getAttractions().values()) {
-            for (Visitor v : a.getVisitHistory()) {
-                park.addDistinctVisitor(v);
-            }
+        if (lookedUp == null) {
+            System.out.println("[Park] No attraction found with id 'R303'.");
+        } else {
+            System.out.println("[Park] Looked up id 'R303' -> " + lookedUp);
         }
+
+        // The magic show was populated directly through recordHistory in Part 4;
+        // run one cycle here so its cycle count is non-zero in the park report.
+        magicShow.runCycle();
 
         park.reportAttractionCounts();
         park.reportDistinctVisitors();
@@ -219,14 +231,9 @@ public class AssignmentTwo {
         backupShow.recordHistory(v1);
         backupShow.recordHistory(v2);
 
-        // Feed served visitors into the source park's distinct visitor set so the
-        // restore comparison has a matching baseline.
-        source.addDistinctVisitor(v3);
-        source.addDistinctVisitor(v1);
-        source.addDistinctVisitor(v2);
-
         backup.backup(source, backupFile);
 
+        System.out.println("\nRestoring into a fresh park:");
         Park restored = backup.restore(backupFile);
         backup.compareParks(source, restored);
 
@@ -238,15 +245,16 @@ public class AssignmentTwo {
         // lines must be skipped while the valid attractions/visitors still load.
         System.out.println("\nRestoring from a mixed valid/corrupted file:");
         try (java.io.PrintWriter badWriter = new java.io.PrintWriter("corrupted.csv")) {
+            // Bad line first: a visitor whose attraction has not been read yet must
+            // still resolve, because attractions are restored in a pass of their own.
+            badWriter.println("W,R777,2010,Cleo,9,Child");
             // Valid attraction: Ride R777, batch 3, 1 cycle, operator 1001 Alice 34
             badWriter.println("A,Ride,R777,Surviving Ride,3,1,1001,Alice,34,Ride Operator");
             // Bad line: unknown record type.
             badWriter.println("X,999,not-a-record");
             // Bad line: unknown attraction type.
             badWriter.println("A,UnknownType,R778,Weird,abc,1,1002,Bob,41,Inspector");
-            // Valid waiting visitor for the surviving ride.
-            badWriter.println("W,R777,2010,Cleo,9,Child");
-            // Bad line: non-numeric batch size on another ride.
+            // Bad line: non-numeric batch size.
             badWriter.println("A,Ride,R779,Bad Batch,abc,0,1001,Alice,34,Ride Operator");
         } catch (java.io.IOException e) {
             System.out.println("[Restore] Could not prepare corrupted file: "
@@ -256,6 +264,11 @@ public class AssignmentTwo {
         System.out.println("Restored after corruption check: "
                 + corrupted.getAttractions().size() + " attraction(s) kept.");
         corrupted.reportAttractionCounts();
+        // The visitor line was stored before its attraction; it must still be here.
+        Attraction survived = corrupted.findById("R777");
+        if (survived != null) {
+            survived.displayWaitingLine();
+        }
 
         // ================================================================
         // PART 8 - Running the park concurrently
@@ -287,5 +300,13 @@ public class AssignmentTwo {
 
         System.out.println("\nFinal park-wide visitors served: "
                 + runner.getParkServedTotal());
+
+        // ================================================================
+        // END OF THE SCRIPTED DEMONSTRATION
+        // ================================================================
+        // The eight parts above are the submission's demonstration and finish here,
+        // with no keyboard input required. To drive the same model interactively:
+        //     java -cp out ParkInteractiveApp
+        System.out.println("\n========== DEMONSTRATION COMPLETE ==========");
     }
 }

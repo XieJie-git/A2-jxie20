@@ -4,10 +4,12 @@ import java.util.Objects;
  * Represents a park visitor.
  *
  * Part 1: visitors are identifiable by a numeric-only ID, have a name and age,
- * plus a ticket type. The class implements {@link Comparable} so visitors can be
- * ordered by age directly, and overrides equals/hashCode so two objects referring
- * to the same person are recognised as one (used by history look-up and the park's
- * distinct-visitor set). Constructor and setter validation prevent an invalid state.
+ * plus a ticket type. The class implements {@link Comparable} so its single natural
+ * ordering is by age; any other ordering (e.g. by name and ticket type) is expressed
+ * with an external {@link java.util.Comparator}, not by adding a second compare
+ * method here. equals/hashCode recognise the same person by ID (used by history
+ * look-up and the park's distinct-visitor set). Constructor and setter validation
+ * prevent an invalid state.
  */
 public class Visitor implements Comparable<Visitor> {
 
@@ -66,36 +68,32 @@ public class Visitor implements Comparable<Visitor> {
         return Integer.compare(this.age, other.age);
     }
 
-    /**
-     * Secondary ordering used in Part 4: name first, then age as the tie-breaker.
-     *
-     * @param other the visitor to compare against
-     * @return comparator-style result between the two visitors
-     */
-    public int compareByNameThenAge(Visitor other) {
-        int byName = this.name.compareTo(other.name);
-        if (byName != 0) {
-            return byName;
-        }
-        return Integer.compare(this.age, other.age);
-    }
-
+    /** @return numeric-only visitor identifier */
     public String getVisitorId() {
         return visitorId;
     }
 
+    /** @return full name */
     public String getName() {
         return name;
     }
 
+    /** @return age in years */
     public int getAge() {
         return age;
     }
 
+    /** @return ticket type (e.g. "Adult", "Child", "Senior") */
     public String getTicketType() {
         return ticketType;
     }
 
+    /**
+     * Sets the visitor's name.
+     *
+     * @param name full name; must not be blank
+     * @throws IllegalArgumentException if the name is blank
+     */
     public void setName(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name must not be blank.");
@@ -103,6 +101,12 @@ public class Visitor implements Comparable<Visitor> {
         this.name = name.trim();
     }
 
+    /**
+     * Sets the visitor's age.
+     *
+     * @param age age in years; must not be negative
+     * @throws IllegalArgumentException if the age is negative
+     */
     public void setAge(int age) {
         if (age < 0) {
             throw new IllegalArgumentException("Age must not be negative.");
@@ -110,6 +114,12 @@ public class Visitor implements Comparable<Visitor> {
         this.age = age;
     }
 
+    /**
+     * Sets the ticket type.
+     *
+     * @param ticketType ticket type; must not be blank
+     * @throws IllegalArgumentException if the ticket type is blank
+     */
     public void setTicketType(String ticketType) {
         if (ticketType == null || ticketType.isBlank()) {
             throw new IllegalArgumentException("Ticket type must not be blank.");

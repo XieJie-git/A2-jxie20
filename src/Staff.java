@@ -73,22 +73,32 @@ public class Staff {
                 + (passed ? "PASSED" : "FAILED"));
     }
 
+    /** @return numeric-only staff identifier */
     public String getStaffId() {
         return staffId;
     }
 
+    /** @return full name */
     public String getName() {
         return name;
     }
 
+    /** @return age in years */
     public int getAge() {
         return age;
     }
 
+    /** @return job role */
     public String getRole() {
         return role;
     }
 
+    /**
+     * Sets the staff member's name.
+     *
+     * @param name full name; must not be blank
+     * @throws IllegalArgumentException if the name is blank
+     */
     public void setName(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name must not be blank.");
@@ -96,6 +106,12 @@ public class Staff {
         this.name = name.trim();
     }
 
+    /**
+     * Sets the staff member's age.
+     *
+     * @param age age in years; must not be negative
+     * @throws IllegalArgumentException if the age is negative
+     */
     public void setAge(int age) {
         if (age < 0) {
             throw new IllegalArgumentException("Age must not be negative.");
@@ -103,6 +119,12 @@ public class Staff {
         this.age = age;
     }
 
+    /**
+     * Sets the job role.
+     *
+     * @param role job role; must not be blank
+     * @throws IllegalArgumentException if the role is blank
+     */
     public void setRole(String role) {
         if (role == null || role.isBlank()) {
             throw new IllegalArgumentException("Role must not be blank.");

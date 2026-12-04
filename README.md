@@ -1,86 +1,129 @@
 # PROG2004 Assessment 2 — Theme Park Management System
 
+A Java backbone for a theme park's attraction and visitor management: staff operate
+attractions, visitors queue for and take part in them, the park serves visitors in
+cycles, saves and restores its state, and runs several attractions at once. There is
+no GUI — the console log is the only window into the running system.
+
 ## Project layout
 
 ```
 A2-jxie20/
 ├── src/
-│   ├── AssignmentTwo.java      # main method, eight demo sections
-│   ├── Staff.java              # Part 1: park employee
+│   ├── AssignmentTwo.java       # main method: the eight assessed demo sections
+│   ├── ParkInteractiveApp.java  # beyond the brief: optional interactive console
+│   ├── Staff.java               # Part 1: park employee, performs inspections
 │   ├── Visitor.java             # Part 1: park visitor (Comparable, equals/hashCode)
-│   ├── Inspectable.java        # Part 2: interface for anything inspectable
+│   ├── Inspectable.java         # Part 2: interface for anything inspectable
+│   ├── InspectionRecord.java    # Part 2: closed/last-result state shared by Ride & Toilet
 │   ├── Toilet.java              # Part 2: non-attraction inspectable facility
-│   ├── Attraction.java         # Part 2/3/4/5: abstract base, shared queue & history
-│   ├── Ride.java               # Part 2/5: inspectable ride, refuses on empty queue
-│   ├── Show.java               # Part 2/5: runs even to an empty house
-│   ├── Park.java                # Part 6: attraction registry + distinct visitor set
+│   ├── Attraction.java          # Part 2/3/4/5: abstract base, shared queue & history
+│   ├── Ride.java                # Part 2/5: inspectable ride, refuses on empty queue
+│   ├── Show.java                # Part 2/5: runs even to an empty house
+│   ├── Park.java                # Part 6: attraction registry + distinct visitor union
 │   ├── ParkBackup.java          # Part 7: text-file backup / restore with error handling
-│   └── ConcurrentParkRunner.java# Part 8: thread pool, latch, atomic total
+│   ├── ConcurrentParkRunner.java# Part 8: thread pool, invokeAll, atomic total
+│   └── ParkConsole.java         # beyond the brief: Scanner menu, no model logic
 └── README.md
 ```
 
 ## How to compile and run
 
 ```
-javac src/*.java -d out
-java -cp out AssignmentTwo
+javac -d out src/*.java
 ```
 
-The console output is the only "window" into the system: every action prints a
-clear log line.
+There are two entry points, and the assessed one never asks for input:
+
+```
+java -cp out AssignmentTwo        # the eight scripted parts, finishes by itself
+java -cp out ParkInteractiveApp   # optional extra: interactive console, type 0 to exit
+```
+
+`AssignmentTwo` is the submission's demonstration: it prints all eight parts and
+ends, so running it cannot leave a marker waiting at a prompt. The second entry
+point is my own addition on top of the brief — it is only started when it is asked
+for, and the assessed demonstration never depends on it.
+
+### Beyond the brief: an interactive console
+
+The brief asks for a scripted demonstration with no user interface, and that is what
+`AssignmentTwo` still is. On top of it I added one thing of my own: a console menu
+that drives the same backbone by hand, so the model can be exercised past the fixed
+script — running another cycle, inspecting the toilet, saving and restoring the park,
+and so on.
+
+It is an enhancement, not a replacement. `AssignmentTwo` remains the assessed
+deliverable, still prints all eight parts and never asks for input, and none of the
+assessed classes were changed to accommodate the menu. `ParkConsole` uses nothing the
+eight parts do not already use: `Scanner` for input, the same model classes, and
+`ParkBackup` for save and restore.
+
+Started by `ParkInteractiveApp`, `ParkConsole` is a thin layer over those classes
+with no business logic of its own. It supports: listing attractions and served
+counts, adding a visitor to a queue, running one cycle, viewing a queue or history
+(three orderings), adding and listing staff, assigning or removing an operator,
+inspecting a ride, inspecting the toilet, adding a ride or show, backup, restore,
+running all attractions concurrently, and the distinct visitor count.
+
+Two points worth noting:
+
+- Inspection is driven through one method, `Staff.performInspection(Inspectable, boolean)`.
+  The ride and the toilet reach it without sharing an ancestor.
+- Malformed menu input is re-prompted, and an exhausted input stream ends the session
+  cleanly instead of throwing.
 
 ## Design decisions and collection choices
 
 | Concern | Choice | Why |
 |---|---|---|
-| Waiting line (Part 3) | `LinkedList` used as a FIFO `Queue` | Arrival order must be preserved, no fixed capacity; `Queue` gives `offer/poll` semantics. |
-| Visit history (Part 4) | `ArrayList` | Grows without bound; duplicates are legitimate (same visitor served on several cycles). |
-| Age ordering | `Visitor implements Comparable<Visitor>` | Natural ordering by age lives directly in the class (Part 1). |
-| Name + age ordering | Lambda / `Comparator` in `displayHistoryByNameThenAge` | Independent of age; name first, age as tie-breaker. |
-| Attraction lookup (Part 6) | `HashMap<id, Attraction>` | Single-step lookup by identifier. |
-| Distinct visitors (Part 6) | `HashSet<Visitor>` | Repeats collapsed by `equals/hashCode` on visitor ID. |
-| Backup I/O (Part 7) | `BufferedReader/BufferedWriter`, `finally` close | Text records one per line; missing/corrupt files reported, resources always released. |
-| Concurrency (Part 8) | Fixed `ExecutorService` pool, `CountDownLatch`, `AtomicInteger` | Worker pool instead of hand-made threads; main waits for all; shared total stays race-free. |
+| Waiting line (Part 3) | `LinkedList` used as a FIFO `Queue` | Arrival order must be preserved and there is no fixed capacity; `Queue` gives `offer`/`poll` semantics. `ArrayList` would make removal from the front O(n) and a `Set` would lose the order. |
+| Visit history (Part 4) | `ArrayList` | Grows without bound; duplicates are legitimate because the same visitor may be served on several cycles. A `Set` would wrongly collapse them. |
+| Age ordering | `Visitor implements Comparable<Visitor>` | The natural ordering by age belongs in the class itself (Part 1). |
+| Name + ticket ordering | External `Comparator` | A second ordering, fully independent of age, kept out of the model class; name first, ticket type as the tie-breaker. Written as an anonymous class so the comparison logic is visible in place. |
+| Attraction lookup (Part 6) | `HashMap<String, Attraction>` | Single-step lookup by identifier instead of scanning every attraction. |
+| Distinct visitors (Part 6) | `HashSet<Visitor>` union over all histories | Repeats collapse through `equals`/`hashCode`, which compare visitor ID. The union is recomputed from live histories, so no separate set can drift out of sync. |
+| Backup I/O (Part 7) | `BufferedReader`/`BufferedWriter`, try-with-resources | One record per line, comma separated; malformed lines reported and skipped; resources closed by the try-with-resources statement whether or not an exception is thrown. |
+| Concurrency (Part 8) | Fixed `ExecutorService` pool, `invokeAll`, `AtomicInteger` | Work is handed to a pool of worker threads instead of hand-started threads; `invokeAll` returns only when every task has finished, so the main thread can report afterwards; the shared total is atomic because a plain `int +=` would lose updates. |
 
 ## Validation and defensive design
 
 - Constructors and setters reject blank names, negative ages, non-numeric IDs, blank
-  ticket/role types and non-positive batch sizes with `IllegalArgumentException`, so
-  an object can never enter an invalid state.
+  ticket/role types and non-positive batch sizes with `IllegalArgumentException`, so an
+  object can never enter an invalid state.
 - Internal collections are never handed out live: the waiting line is returned as a
   copy, the history/registry/visitor set as unmodifiable views. Restore-time population
   goes through controlled `restoreWaitingVisitor`, `restoreHistoryVisitor` and
   `restoreCycleCount` methods instead of mutating internals from the backup layer.
+- `Attraction` is abstract, so a "generic attraction" that is neither ride nor show
+  cannot be created.
+- Nothing in `Attraction` knows about inspections: the closed flag and the last outcome
+  live in `InspectionRecord`, which `Ride` and `Toilet` each hold and delegate to.
+  That keeps the "closed while being inspected" rule in one place without forcing a
+  show to carry state it can never use.
 - Backup record layout (Part 7):
   `A,<type>,<id>,<name>,<batchSize>,<cycleCount>,<operatorId>,<operatorName>,<operatorAge>,<operatorRole>`
-  followed by `W,...` waiting visitors and `H,...` history visitors. After restore, the
-  park-wide distinct visitor set is rebuilt from every restored history.
+  followed by `W,...` waiting visitors and `H,...` history visitors.
+- Restore reads every attraction record before any visitor record, so a file whose
+  lines are out of order still loads. A missing file yields an empty park; a malformed
+  line is reported and skipped while the rest of the park is kept.
+- `compareParks` checks the restored park against the original field by field — ID,
+  name, age and ticket type for visitors, ID/name/age/role for the operator — rather
+  than relying on `Visitor.equals`, which only compares IDs.
 
 ## OOP four pillars (to cover in the video)
 
-- **Encapsulation**: private fields with controlled getters/setters and validation;
-  internal collections are read-only externally (`Staff`, `Visitor`, `Attraction`,
-  `Park`).
-- **Abstraction**: `Attraction` hides shared queue/history machinery; `Inspectable`
-  exposes only the inspection contract.
-- **Inheritance**: `Ride` and `Show` extend `Attraction` and reuse its queue, history
-  and cycle counting.
-- **Polymorphism**: `runCycle()` rule differs by subclass; `Staff.performInspection`
-  accepts any `Inspectable` (ride or toilet).
+- **Encapsulation**: private fields with validating setters; internal collections
+  exposed only as copies or unmodifiable views (`Staff`, `Visitor`, `Attraction`, `Park`).
+- **Abstraction**: `Attraction` hides the queue/history machinery behind a single
+  `runCycle()`; `Inspectable` exposes only what an inspection needs, not how an
+  attraction runs.
+- **Inheritance**: `Ride` and `Show` extend `Attraction` and reuse its waiting line,
+  history and cycle counting, overriding only the go/no-go rule.
+- **Polymorphism**: `runCycle()` behaves per subclass; `Staff.performInspection` accepts
+  any `Inspectable`, so one method serves a ride and a toilet.
 
-## Version control history
+## Version control
 
-Commits are ordered to show incremental progress:
-
-1. `chore` — project scaffold, README, gitignore
-2. `feat(part1)` — Staff and Visitor modelling
-3. `feat(part2)` — Attraction hierarchy, Inspectable, Ride/Show/Toilet
-4. `feat(part6)` — Park registry (HashMap) and distinct visitors (HashSet)
-5. `feat(part7)` — CSV backup/restore with error handling
-6. `feat(part8)` — concurrent runner with pool, latch, atomic total
-7. `demo` — eight-part main simulation in `AssignmentTwo`
-
-## GenAI declaration
-
-I acknowledge that I have not knowingly used GenAI to write the code or comments in
-this submission.
+The project is kept in a GitHub repository with descriptive commit messages, so the
+history shows how the system grew part by part.

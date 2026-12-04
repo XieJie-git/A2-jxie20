@@ -1,5 +1,6 @@
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
@@ -9,13 +10,21 @@ import java.util.Queue;
  *
  * Part 2 / 3 / 4 / 5: holds the shared state and behaviour that both kinds use —
  * identifier, name, waiting line, served history, operator, batch size and cycle
- * count — while leaving the "may this cycle run?" rule to each subclass.
+ * count — while leaving the "may this cycle run?" rule to each subclass. The class
+ * is abstract so no one can create a "generic attraction" that is neither a ride
+ * nor a show.
  *
  * The waiting line uses a {@link LinkedList} as a FIFO queue: arrival order is
  * preserved and there is no fixed capacity. The history uses an {@link ArrayList}:
  * it grows with served visitors and duplicates are allowed (the same person may be
  * served on several cycles). Internal collections are exposed only as unmodifiable
  * views; restore-time population goes through controlled methods.
+ *
+ * Nothing here knows about inspections. Being inspectable is independent of being
+ * an attraction — a ride is, a show is not, and a toilet is inspectable without
+ * being an attraction at all — so that state lives behind {@link Inspectable} and
+ * in {@link InspectionRecord} instead, and {@link Ride} is the only subclass that
+ * takes part in it.
  */
 public abstract class Attraction {
 
@@ -35,9 +44,8 @@ public abstract class Attraction {
     /** Number of completed cycles during the day. */
     private int cycleCount;
 
-    /** Inspection status shared by anything that can be inspected (Ride only). */
-    private boolean closedForInspection;
-    private Boolean lastInspectionPassed;
+    /** Visitors taken from the line by the most recent cycle (0 for an empty show). */
+    private int lastCycleServed;
 
     /**
      * @param attractionId unique identifier
@@ -59,7 +67,7 @@ public abstract class Attraction {
         this.name = name.trim();
         this.batchSize = batchSize;
         this.cycleCount = 0;
-        this.closedForInspection = false;
+        this.lastCycleServed = 0;
     }
 
     // ---- Part 2: operator assignment / removal -----------------------------
@@ -121,6 +129,20 @@ public abstract class Attraction {
         return next;
     }
 
+    /**
+     * @return number of visitors currently waiting
+     */
+    public int waitingCount() {
+        return waitingLine.size();
+    }
+
+    /**
+     * @return true if at least one visitor is waiting
+     */
+    public boolean hasWaitingVisitors() {
+        return !waitingLine.isEmpty();
+    }
+
     /** Prints every waiting visitor in arrival order. */
     public void displayWaitingLine() {
         System.out.println("[Attraction] " + name + " waiting line ("
@@ -139,11 +161,16 @@ public abstract class Attraction {
     // ---- Part 4: visit history ---------------------------------------------
 
     /**
-     * Records a visitor as having been served.
+     * Records a visitor as having been served. A null visitor is rejected.
      *
      * @param visitor the served visitor
      */
     public void recordHistory(Visitor visitor) {
+        if (visitor == null) {
+            System.out.println("[Attraction] " + name
+                    + " rejected: cannot record a null visitor.");
+            return;
+        }
         visitHistory.add(visitor);
         System.out.println("[Attraction] " + name + " recorded in history: "
                 + visitor.getName());
@@ -164,12 +191,13 @@ public abstract class Attraction {
     }
 
     /**
-     * @return number of visitors recorded in the history (seats, repeats counted)
+     * Counts the seats served: every entry in the history, repeats included.
+     * Printing is left to the caller so a park-wide report stays readable.
+     *
+     * @return number of visitors recorded in the history
      */
     public int historyCount() {
-        int count = visitHistory.size();
-        System.out.println("[Attraction] " + name + " history count = " + count);
-        return count;
+        return visitHistory.size();
     }
 
     /** Prints the history in insertion order. */
@@ -199,12 +227,26 @@ public abstract class Attraction {
         }
     }
 
-    /** Prints the history ordered by name, then age as the tie-breaker. */
-    public void displayHistoryByNameThenAge() {
+    /**
+     * Prints the history ordered by name, then ticket type as the tie-breaker.
+     * This ordering is fully independent of age: it is expressed with an external
+     * {@link Comparator} rather than the class's natural {@link Comparable} ordering.
+     */
+    public void displayHistoryByNameThenTicket() {
         List<Visitor> sorted = new ArrayList<>(visitHistory);
-        sorted.sort((a, b) -> a.compareByNameThenAge(b));
+        Comparator<Visitor> byNameThenTicket = new Comparator<Visitor>() {
+            @Override
+            public int compare(Visitor first, Visitor second) {
+                int byName = first.getName().compareTo(second.getName());
+                if (byName != 0) {
+                    return byName;
+                }
+                return first.getTicketType().compareTo(second.getTicketType());
+            }
+        };
+        sorted.sort(byNameThenTicket);
         System.out.println("[Attraction] " + name
-                + " history ordered by name then age:");
+                + " history ordered by name then ticket type:");
         if (sorted.isEmpty()) {
             System.out.println("  (empty)");
             return;
@@ -218,7 +260,8 @@ public abstract class Attraction {
 
     /**
      * Reports whether this attraction may start a cycle. Implemented differently
-     * by Ride and Show (template-method style).
+     * by Ride and Show (template-method style): a ride needs someone waiting and
+     * must not be closed for inspection, a show always goes ahead.
      *
      * @return true if a cycle may run
      */
@@ -233,7 +276,8 @@ public abstract class Attraction {
 
     /**
      * Runs one cycle: takes up to batchSize visitors from the line, moves them into
-     * the history, and increments the cycle count.
+     * the history, and increments the cycle count. The shared machinery lives here
+     * once; only the go/no-go rule differs between ride and show.
      *
      * @return true if a cycle ran, false if it refused
      */
@@ -241,11 +285,6 @@ public abstract class Attraction {
         if (operator == null) {
             System.out.println("[Attraction] " + name
                     + " refuses to run: no operator assigned.");
-            return false;
-        }
-        if (closedForInspection) {
-            System.out.println("[Attraction] " + name
-                    + " refuses to run: closed for inspection.");
             return false;
         }
         if (!canRunCycle()) {
@@ -260,22 +299,12 @@ public abstract class Attraction {
             recordHistory(v);
             servedThisCycle++;
         }
+        lastCycleServed = servedThisCycle;
         cycleCount++;
         System.out.println("[Attraction] " + name
                 + " cycle #" + cycleCount + " completed, served "
                 + servedThisCycle + " visitor(s).");
         return true;
-    }
-
-    // ---- Inspection support (Ride is inspectable; Show is not) -------------
-
-    /** @param closed true to close the attraction for inspection */
-    protected void setClosedForInspection(boolean closed) {
-        this.closedForInspection = closed;
-    }
-
-    protected void recordInspectionResult(boolean passed) {
-        this.lastInspectionPassed = passed;
     }
 
     // ---- Restore-time controlled population (Part 7) ------------------------
@@ -314,36 +343,40 @@ public abstract class Attraction {
 
     // ---- Getters used by the park, backup and concurrency layers ----------
 
+    /** @return unique attraction identifier */
     public String getAttractionId() {
         return attractionId;
     }
 
+    /** @return human-readable attraction name */
     public String getName() {
         return name;
     }
 
+    /** @return maximum visitors served per cycle */
     public int getBatchSize() {
         return batchSize;
     }
 
+    /** @return the current operator, or null if none assigned */
     public Staff getOperator() {
         return operator;
     }
 
+    /** @return number of completed cycles */
     public int getCycleCount() {
         return cycleCount;
     }
 
-    public boolean isClosedForInspection() {
-        return closedForInspection;
-    }
-
-    public Boolean getLastInspectionPassed() {
-        return lastInspectionPassed;
+    /**
+     * @return visitors served by the most recent cycle, 0 if it served nobody
+     */
+    public int getLastCycleServed() {
+        return lastCycleServed;
     }
 
     /**
-     * @return unmodifiable copy of the waiting line
+     * @return copy of the waiting line, so callers cannot reorder it
      */
     public Queue<Visitor> getWaitingLine() {
         return new LinkedList<>(waitingLine);
